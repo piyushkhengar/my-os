@@ -9,10 +9,25 @@ start:
     mov ss, ax
     mov sp, 0x7C00
 
-    ; Print boot message
+    ; BIOS passes the boot drive number in DL
+    mov [boot_drive], dl
+
     mov si, msg_boot
     call print_string
 
+    ; Load Stage 2 using BIOS Extended Read (int 0x13, AH=0x42)
+    mov ah, 0x42
+    mov dl, [boot_drive]
+    mov si, dap
+    int 0x13
+    jc disk_error
+
+    ; Jump to Stage 2 at 0x0000:0x7E00
+    jmp 0x0000:0x7E00
+
+disk_error:
+    mov si, msg_err
+    call print_string
 .halt:
     cli
     hlt
@@ -30,7 +45,20 @@ print_string:
 .done:
     ret
 
-msg_boot: db "Booting my-os (Layer 1)...", 0x0D, 0x0A, 0
+boot_drive: db 0
+
+; Disk Address Packet (16 bytes) for int 0x13 AH=0x42
+align 4
+dap:
+    db 0x10             ; Size of DAP (16 bytes)
+    db 0x00             ; Reserved (0)
+    dw 4                ; Number of sectors to read (4 sectors = 2048 bytes)
+    dw 0x7E00           ; Destination offset
+    dw 0x0000           ; Destination segment
+    dq 1                ; Starting LBA (sector 1, right after boot sector)
+
+msg_boot: db "Loading Stage 2...", 0x0D, 0x0A, 0
+msg_err:  db "Disk read error!", 0x0D, 0x0A, 0
 
 ; Pad boot sector to 510 bytes and append MBR boot signature
 times 510 - ($ - $$) db 0

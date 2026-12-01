@@ -15,8 +15,17 @@ all: $(OS_IMG)
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-$(OS_IMG): boot/boot.asm | $(BUILD_DIR)
+BOOT_BIN   := $(BUILD_DIR)/boot.bin
+STAGE2_BIN := $(BUILD_DIR)/stage2.bin
+
+$(BOOT_BIN): boot/boot.asm | $(BUILD_DIR)
 	$(NASM) -f bin $< -o $@
+
+$(STAGE2_BIN): boot/stage2.asm | $(BUILD_DIR)
+	$(NASM) -f bin $< -o $@
+
+$(OS_IMG): $(BOOT_BIN) $(STAGE2_BIN)
+	cat $(BOOT_BIN) $(STAGE2_BIN) > $@
 
 run: $(OS_IMG)
 	$(QEMU) $(QEMU_FLAGS)
