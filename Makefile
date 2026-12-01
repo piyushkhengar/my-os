@@ -15,8 +15,8 @@ all: $(OS_IMG)
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-$(OS_IMG): | $(BUILD_DIR)
-	dd if=/dev/zero of=$(OS_IMG) bs=512 count=1
+$(OS_IMG): boot/boot.asm | $(BUILD_DIR)
+	$(NASM) -f bin $< -o $@
 
 run: $(OS_IMG)
 	$(QEMU) $(QEMU_FLAGS)
