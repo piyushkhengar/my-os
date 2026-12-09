@@ -40,7 +40,7 @@ enable_a20:
 detect_memory:
     mov di, E820_ENTRIES_ADDR
     xor ebx, ebx                ; Continuation value (must be 0 on first call)
-    xor bp, bp                  ; BP = entry counter
+    xor ebp, ebp                ; EBP = entry counter (clear all 32 bits)
     mov edx, 0x534D4150         ; 'SMAP' magic signature
 
 .loop:
@@ -108,15 +108,85 @@ pm_entry:
 .print_loop:
     lodsb                       ; Load next char from [ESI] into AL, ESI++
     test al, al                 ; End of string (null byte)?
-    jz .halt
+    jz .enter_long_mode
     stosw                       ; Write AX (AL=char, AH=color) to [EDI], EDI += 2
+    jmp .print_loop
+
+.enter_long_mode:
+    ; 1. Zero out 3 pages (12 KB) for PML4 (0x1000), PDPT (0x2000), PD (0x3000)
+    mov edi, 0x1000
+    xor eax, eax
+    mov ecx, 3072               ; 3072 * 4 bytes = 12288 bytes
+    rep stosd
+
+    ; 2. Wire up 4-level page tables (identity-map first 2MB with a 2MB huge page)
+    mov dword [0x1000], 0x2003  ; PML4[0] -> PDPT at 0x2000 (Present + Writable)
+    mov dword [0x2000], 0x3003  ; PDPT[0] -> PD   at 0x3000 (Present + Writable)
+    mov dword [0x3000], 0x0083  ; PD[0]   -> 0x00000000    (Present + Writable + 2MB Page)
+
+    ; 3. Load PML4 address into CR3
+    mov eax, 0x1000
+    mov cr3, eax
+
+    ; 4. Enable PAE (CR4 bit 5)
+    mov eax, cr4
+    or eax, 1 << 5
+    mov cr4, eax
+
+    ; 5. Enable Long Mode in IA32_EFER MSR (0xC0000080, bit 8)
+    mov ecx, 0xC0000080
+    rdmsr
+    or eax, 1 << 8
+    wrmsr
+
+    ; 6. Enable Paging (CR0 bit 31)
+    mov eax, cr0
+    or eax, 1 << 31
+    mov cr0, eax
+
+    ; 7. Load 64-bit GDT and far-jump to 64-bit Long Mode
+    lgdt [gdt64_descriptor]
+    jmp 0x08:lm_entry
+
+; 64-bit Global Descriptor Table
+align 8
+gdt64:
+    dq 0x0000000000000000       ; 0x00: Null descriptor
+    dq 0x00209A0000000000       ; 0x08: 64-bit Code segment (L=1, D/B=0, exec/read)
+    dq 0x00CF92000000FFFF       ; 0x10: 64-bit Data segment (read/write)
+gdt64_end:
+
+gdt64_descriptor:
+    dw gdt64_end - gdt64 - 1
+    dd gdt64
+
+bits 64
+lm_entry:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    mov ss, ax
+    mov rsp, 0x90000
+
+    ; Write msg_lm in bright cyan (0x0B) to Row 1 of VGA text buffer (0xB80A0)
+    mov rsi, msg_lm
+    mov rdi, 0xB80A0            ; Row 1, Column 0 (0xB8000 + 160 bytes)
+    mov ah, 0x0B                ; Bright cyan on black
+.print_loop:
+    lodsb                       ; Load next char from [RSI] into AL, RSI++
+    test al, al                 ; End of string (null byte)?
+    jz .halt
+    stosw                       ; Write AX (AL=char, AH=color) to [RDI], RDI += 2
     jmp .print_loop
 
 .halt:
     hlt
     jmp .halt
 
-msg_pm: db "ONLY AMIGA, MAKES IT POSSIBLE!", 0
+msg_pm: db "PROTECTED MODE ENABLED (ONLY AMIGA, MAKES IT POSSIBLE!)", 0
+msg_lm: db "LONG MODE ENABLED (ONLY AMIGA, MAKES IT POSSIBLE!)", 0
 
 ; Pad Stage 2 to 4 sectors (2048 bytes)
 times 2048 - ($ - $$) db 0
