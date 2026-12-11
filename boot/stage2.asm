@@ -7,17 +7,28 @@ org 0x7E00
 
 stage2_start:
     mov [boot_drive], dl        ; Save boot drive passed from Stage 1
+    call serial_init
+
+    mov si, slog_stage2
+    call serial_print
 
     mov si, msg_stage2
     call print_string
 
     call detect_memory
+    mov si, slog_e820
+    call serial_print
+
     call load_kernel
+    mov si, slog_kernel
+    call serial_print
 
     mov si, msg_e820_ok
     call print_string
 
     ; Enable A20 line, load 32-bit GDT, and switch to Protected Mode
+    mov si, slog_pm
+    call serial_print
     call enable_a20
     cli
     lgdt [gdt32_descriptor]
@@ -82,6 +93,45 @@ load_kernel:
     cli
     hlt
     jmp .halt
+
+; Initializes COM1 (0x3F8) at 38400 baud, 8N1
+serial_init:
+    mov dx, 0x3F8 + 1           ; Interrupt Enable Register
+    xor al, al
+    out dx, al                  ; Disable interrupts
+    mov dx, 0x3F8 + 3           ; Line Control Register
+    mov al, 0x80
+    out dx, al                  ; Enable DLAB (set baud rate divisor)
+    mov dx, 0x3F8 + 0           ; Divisor Latch Low (3 = 38400 baud)
+    mov al, 0x03
+    out dx, al
+    mov dx, 0x3F8 + 1           ; Divisor Latch High
+    xor al, al
+    out dx, al
+    mov dx, 0x3F8 + 3           ; Line Control Register
+    mov al, 0x03                ; 8 bits, no parity, one stop bit
+    out dx, al
+    mov dx, 0x3F8 + 2           ; FIFO Control Register
+    mov al, 0xC7                ; Enable FIFO, clear, 14-byte threshold
+    out dx, al
+    ret
+
+; Prints null-terminated string in SI to COM1 (0x3F8)
+serial_print:
+    lodsb
+    test al, al
+    jz .done
+.wait:
+    mov dx, 0x3F8 + 5           ; Line Status Register
+    in al, dx
+    test al, 0x20               ; Transmitter Holding Register Empty?
+    jz .wait
+    mov al, [si - 1]
+    mov dx, 0x3F8
+    out dx, al
+    jmp serial_print
+.done:
+    ret
 
 ; Prints null-terminated string pointed to by SI
 print_string:
@@ -209,8 +259,12 @@ lm_entry:
     hlt
     jmp .halt
 
-boot_drive: db 0
-msg_kerr:   db "Kernel load error!", 0x0D, 0x0A, 0
+boot_drive:  db 0
+msg_kerr:    db "Kernel load error!", 0x0D, 0x0A, 0
+slog_stage2: db "[stage2] Entered Stage 2", 0x0D, 0x0A, 0
+slog_e820:   db "[stage2] E820 memory map detected", 0x0D, 0x0A, 0
+slog_kernel: db "[stage2] Kernel loaded at 0x10000", 0x0D, 0x0A, 0
+slog_pm:     db "[stage2] Enabling A20 & switching to Protected/Long Mode", 0x0D, 0x0A, 0
 
 align 4
 kernel_dap:
