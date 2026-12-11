@@ -6,10 +6,13 @@ org 0x7E00
 %define E820_MAX_ENTRIES 32
 
 stage2_start:
+    mov [boot_drive], dl        ; Save boot drive passed from Stage 1
+
     mov si, msg_stage2
     call print_string
 
     call detect_memory
+    call load_kernel
 
     mov si, msg_e820_ok
     call print_string
@@ -63,6 +66,22 @@ detect_memory:
 .done:
     mov [E820_COUNT_ADDR], ebp  ; Save total entry count at 0x0500
     ret
+
+; Loads the 64-bit kernel from disk (LBA 5, 16 sectors) to 0x10000
+load_kernel:
+    mov ah, 0x42
+    mov dl, [boot_drive]
+    mov si, kernel_dap
+    int 0x13
+    jc .disk_err
+    ret
+.disk_err:
+    mov si, msg_kerr
+    call print_string
+.halt:
+    cli
+    hlt
+    jmp .halt
 
 ; Prints null-terminated string pointed to by SI
 print_string:
@@ -177,13 +196,30 @@ lm_entry:
 .print_loop:
     lodsb                       ; Load next char from [RSI] into AL, RSI++
     test al, al                 ; End of string (null byte)?
-    jz .halt
+    jz .call_kernel
     stosw                       ; Write AX (AL=char, AH=color) to [RDI], RDI += 2
     jmp .print_loop
+
+.call_kernel:
+    ; Jump into 64-bit C kmain() at 0x10000
+    mov rax, 0x10000
+    call rax
 
 .halt:
     hlt
     jmp .halt
+
+boot_drive: db 0
+msg_kerr:   db "Kernel load error!", 0x0D, 0x0A, 0
+
+align 4
+kernel_dap:
+    db 0x10                     ; Size of DAP (16 bytes)
+    db 0x00                     ; Reserved
+    dw 16                       ; 16 sectors (8192 bytes)
+    dw 0x0000                   ; Destination offset
+    dw 0x1000                   ; Destination segment (0x1000:0x0000 = 0x10000)
+    dq 5                        ; Starting LBA (1 boot + 4 stage2 = 5)
 
 msg_pm: db "PROTECTED MODE ENABLED (ONLY AMIGA, MAKES IT POSSIBLE!)", 0
 msg_lm: db "LONG MODE ENABLED (ONLY AMIGA, MAKES IT POSSIBLE!)", 0

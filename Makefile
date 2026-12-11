@@ -17,6 +17,9 @@ $(BUILD_DIR):
 
 BOOT_BIN   := $(BUILD_DIR)/boot.bin
 STAGE2_BIN := $(BUILD_DIR)/stage2.bin
+KERNEL_BIN := $(BUILD_DIR)/kernel.bin
+
+CFLAGS := -ffreestanding -mcmodel=kernel -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -Wall -Wextra -O2
 
 $(BOOT_BIN): boot/boot.asm | $(BUILD_DIR)
 	$(NASM) -f bin $< -o $@
@@ -24,8 +27,15 @@ $(BOOT_BIN): boot/boot.asm | $(BUILD_DIR)
 $(STAGE2_BIN): boot/stage2.asm | $(BUILD_DIR)
 	$(NASM) -f bin $< -o $@
 
-$(OS_IMG): $(BOOT_BIN) $(STAGE2_BIN)
-	cat $(BOOT_BIN) $(STAGE2_BIN) > $@
+$(BUILD_DIR)/main.o: kernel/main.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(KERNEL_BIN): $(BUILD_DIR)/main.o linker.ld
+	$(LD) -T linker.ld --oformat binary -o $@ $<
+	truncate -s 8192 $@
+
+$(OS_IMG): $(BOOT_BIN) $(STAGE2_BIN) $(KERNEL_BIN)
+	cat $(BOOT_BIN) $(STAGE2_BIN) $(KERNEL_BIN) > $@
 
 run: $(OS_IMG)
 	$(QEMU) $(QEMU_FLAGS)
