@@ -31,6 +31,7 @@ serial_hex8:
     mov al, 'x'
     call serial_putc
     pop ax
+.raw:
     push ax
     shr al, 4
     call .nibble
@@ -44,3 +45,39 @@ serial_hex8:
 .digit:
     add al, '0'
     jmp serial_putc
+
+; Prints word in AX as "0xXXXX" to COM1
+serial_hex16:
+    push ax
+    mov al, '0'
+    call serial_putc
+    mov al, 'x'
+    call serial_putc
+    pop ax
+    push ax
+    mov al, ah
+    call serial_hex8.raw
+    pop ax
+    jmp serial_hex8.raw
+
+; Prints dword in EAX as "0xXXXXXXXX" to COM1
+serial_hex32:
+    push eax
+    mov al, '0'
+    call serial_putc
+    mov al, 'x'
+    call serial_putc
+    pop eax
+    push eax
+    shr eax, 16
+    push ax
+    mov al, ah
+    call serial_hex8.raw
+    pop ax
+    call serial_hex8.raw
+    pop eax
+    push ax
+    mov al, ah
+    call serial_hex8.raw
+    pop ax
+    jmp serial_hex8.raw
