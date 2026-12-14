@@ -1,0 +1,46 @@
+; Shared 16-bit Real Mode serial routines for COM1 (0x3F8)
+
+; Prints a single character in AL to COM1
+serial_putc:
+    push ax
+.wait:
+    mov dx, 0x3F8 + 5           ; Line Status Register
+    in al, dx
+    test al, 0x20               ; Transmitter Holding Register Empty?
+    jz .wait
+    pop ax
+    mov dx, 0x3F8
+    out dx, al
+    ret
+
+; Prints null-terminated string in SI to COM1
+serial_print:
+    lodsb
+    test al, al
+    jz .done
+    call serial_putc
+    jmp serial_print
+.done:
+    ret
+
+; Prints byte in AL as "0xXX" to COM1
+serial_hex8:
+    push ax
+    mov al, '0'
+    call serial_putc
+    mov al, 'x'
+    call serial_putc
+    pop ax
+    push ax
+    shr al, 4
+    call .nibble
+    pop ax
+    and al, 0x0F
+.nibble:
+    cmp al, 10
+    jb .digit
+    add al, 'A' - 10
+    jmp serial_putc
+.digit:
+    add al, '0'
+    jmp serial_putc

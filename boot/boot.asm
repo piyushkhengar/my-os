@@ -12,8 +12,20 @@ start:
     ; BIOS passes the boot drive number in DL
     mov [boot_drive], dl
 
+    call serial_init
+
+    mov si, slog_start
+    call serial_print
+    mov al, [boot_drive]
+    call serial_hex8
+    mov si, slog_nl
+    call serial_print
+
     mov si, msg_boot
     call print_string
+
+    mov si, slog_read
+    call serial_print
 
     ; Load Stage 2 using BIOS Extended Read (int 0x13, AH=0x42)
     mov ah, 0x42
@@ -22,16 +34,31 @@ start:
     int 0x13
     jc disk_error
 
+    mov si, slog_jump
+    call serial_print
+
     ; Jump to Stage 2 at 0x0000:0x7E00
     jmp 0x0000:0x7E00
 
 disk_error:
+    push ax                 ; Save BIOS error code in AH
+    mov si, slog_err
+    call serial_print
+    pop ax
+    mov al, ah
+    call serial_hex8
+    mov si, slog_nl
+    call serial_print
+
     mov si, msg_err
     call print_string
 .halt:
     cli
     hlt
     jmp .halt
+
+%include "boot/serial_init.asm"
+%include "boot/serial16.asm"
 
 ; Prints null-terminated string pointed to by SI
 print_string:
@@ -57,8 +84,13 @@ dap:
     dw 0x0000           ; Destination segment
     dq 1                ; Starting LBA (sector 1, right after boot sector)
 
-msg_boot: db "Loading Stage 2...", 0x0D, 0x0A, 0
-msg_err:  db "Disk read error!", 0x0D, 0x0A, 0
+msg_boot:   db "Loading Stage 2...", 0x0D, 0x0A, 0
+msg_err:    db "Disk read error!", 0x0D, 0x0A, 0
+slog_start: db "[boot] Entered Stage 1, DL=", 0
+slog_read:  db "[boot] Reading Stage 2 (LBA=1, sectors=4, dst=0x0000:0x7E00)", 0x0D, 0x0A, 0
+slog_jump:  db "[boot] Stage 2 loaded, jumping to 0x0000:0x7E00", 0x0D, 0x0A, 0
+slog_err:   db "[boot] Disk read error! AH=", 0
+slog_nl:    db 0x0D, 0x0A, 0
 
 ; Pad boot sector to 510 bytes and append MBR boot signature
 times 510 - ($ - $$) db 0

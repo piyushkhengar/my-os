@@ -7,7 +7,6 @@ org 0x7E00
 
 stage2_start:
     mov [boot_drive], dl        ; Save boot drive passed from Stage 1
-    call serial_init
 
     mov si, slog_stage2
     call serial_print
@@ -94,44 +93,7 @@ load_kernel:
     hlt
     jmp .halt
 
-; Initializes COM1 (0x3F8) at 38400 baud, 8N1
-serial_init:
-    mov dx, 0x3F8 + 1           ; Interrupt Enable Register
-    xor al, al
-    out dx, al                  ; Disable interrupts
-    mov dx, 0x3F8 + 3           ; Line Control Register
-    mov al, 0x80
-    out dx, al                  ; Enable DLAB (set baud rate divisor)
-    mov dx, 0x3F8 + 0           ; Divisor Latch Low (3 = 38400 baud)
-    mov al, 0x03
-    out dx, al
-    mov dx, 0x3F8 + 1           ; Divisor Latch High
-    xor al, al
-    out dx, al
-    mov dx, 0x3F8 + 3           ; Line Control Register
-    mov al, 0x03                ; 8 bits, no parity, one stop bit
-    out dx, al
-    mov dx, 0x3F8 + 2           ; FIFO Control Register
-    mov al, 0xC7                ; Enable FIFO, clear, 14-byte threshold
-    out dx, al
-    ret
-
-; Prints null-terminated string in SI to COM1 (0x3F8)
-serial_print:
-    lodsb
-    test al, al
-    jz .done
-.wait:
-    mov dx, 0x3F8 + 5           ; Line Status Register
-    in al, dx
-    test al, 0x20               ; Transmitter Holding Register Empty?
-    jz .wait
-    mov al, [si - 1]
-    mov dx, 0x3F8
-    out dx, al
-    jmp serial_print
-.done:
-    ret
+%include "boot/serial16.asm"
 
 ; Prints null-terminated string pointed to by SI
 print_string:
