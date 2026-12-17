@@ -38,6 +38,7 @@ start:
     call serial_print
 
     ; Jump to Stage 2 at 0x0000:0x7E00
+    mov dl, [boot_drive]
     jmp 0x0000:0x7E00
 
 disk_error:

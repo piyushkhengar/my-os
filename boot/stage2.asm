@@ -44,8 +44,27 @@ stage2_start:
 ; Enables the A20 address line via Fast A20 (port 0x92)
 enable_a20:
     in al, 0x92
+    push ax
+    mov si, slog_a20_before
+    call serial_print
+    pop ax
+    push ax
+    call serial_hex8
+    mov si, slog_crlf
+    call serial_print
+    pop ax
+
     or al, 2
     out 0x92, al
+
+    in al, 0x92
+    push ax
+    mov si, slog_a20_after
+    call serial_print
+    pop ax
+    call serial_hex8
+    mov si, slog_crlf
+    call serial_print
     ret
 
 ; Queries BIOS E820 memory map (int 0x15, EAX=0xE820)
@@ -79,6 +98,17 @@ detect_memory:
 
 ; Loads the 64-bit kernel from disk (LBA 5, 16 sectors) to 0x10000
 load_kernel:
+    mov si, slog_kload_dl
+    call serial_print
+    mov al, [boot_drive]
+    call serial_hex8
+    mov si, slog_kload_si
+    call serial_print
+    mov ax, kernel_dap
+    call serial_hex16
+    mov si, slog_crlf
+    call serial_print
+
     mov ah, 0x42
     mov dl, [boot_drive]
     mov si, kernel_dap
@@ -86,6 +116,14 @@ load_kernel:
     jc .disk_err
     ret
 .disk_err:
+    push ax                     ; Save AH error code
+    mov si, slog_kerr
+    call serial_print
+    pop ax
+    mov al, ah
+    call serial_hex8
+    mov si, slog_crlf
+    call serial_print
     mov si, msg_kerr
     call print_string
 .halt:
@@ -226,7 +264,13 @@ msg_kerr:    db "Kernel load error!", 0x0D, 0x0A, 0
 slog_stage2: db "[stage2] Entered Stage 2", 0x0D, 0x0A, 0
 slog_e820:   db "[stage2] E820 memory map detected", 0x0D, 0x0A, 0
 slog_kernel: db "[stage2] Kernel loaded at 0x10000", 0x0D, 0x0A, 0
-slog_pm:     db "[stage2] Enabling A20 & switching to Protected/Long Mode", 0x0D, 0x0A, 0
+slog_pm:         db "[stage2] Enabling A20 & switching to Protected/Long Mode", 0x0D, 0x0A, 0
+slog_a20_before: db "[stage2] A20 port 0x92 before: ", 0
+slog_a20_after:  db "[stage2] A20 port 0x92 after:  ", 0
+slog_crlf:       db 0x0D, 0x0A, 0
+slog_kerr:       db "[stage2] Kernel disk read failed, AH=", 0
+slog_kload_dl:   db "[stage2] load_kernel: DL=", 0
+slog_kload_si:   db ", SI=", 0
 
 align 4
 kernel_dap:
