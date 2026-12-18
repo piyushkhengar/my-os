@@ -9,6 +9,16 @@
     call serial_print
 %endmacro
 
+%macro SLOG32 1
+    mov esi, %1
+    call serial_print32
+%endmacro
+
+%macro SLOG64 1
+    mov rsi, %1
+    call serial_print64
+%endmacro
+
 %macro PRINT 1
     mov si, %1
     call print_string

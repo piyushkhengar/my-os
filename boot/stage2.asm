@@ -60,6 +60,8 @@ pm_entry:
     mov ss, ax
     mov esp, 0x90000
 
+    SLOG32 slog_pm_ok
+
     ; Write the message defined by msg_pm in bright green (0x0A) to VGA text buffer (0xB8000)
     mov esi, msg_pm
     mov edi, 0xB8000
@@ -105,7 +107,10 @@ pm_entry:
 
     ; 7. Load 64-bit GDT and far-jump to 64-bit Long Mode
     lgdt [gdt64_descriptor]
+    SLOG32 slog_lm_jump
     jmp 0x08:lm_entry
+
+%include "boot/serial32.asm"
 
 ; 64-bit Global Descriptor Table
 bits 64
@@ -117,6 +122,8 @@ lm_entry:
     mov gs, ax
     mov ss, ax
     mov rsp, 0x90000
+
+    SLOG64 slog_kmain
 
     ; Write msg_lm in bright cyan (0x0B) to Row 1 of VGA text buffer (0xB80A0)
     mov rsi, msg_lm
@@ -140,6 +147,8 @@ lm_entry:
 
 boot_drive:  db 0
 msg_kerr:    db "Kernel load error!", 0x0D, 0x0A, 0
+%include "boot/serial64.asm"
+
 slog_stage2: db "[stage2] Entered Stage 2", 0x0D, 0x0A, 0
 slog_e820:   db "[stage2] E820 memory map detected", 0x0D, 0x0A, 0
 slog_kernel: db "[stage2] Kernel loaded at 0x10000", 0x0D, 0x0A, 0
@@ -157,6 +166,9 @@ slog_e820_max:   db "max entries", 0
 slog_gdt_base:   db "[stage2] gdt32 base=", 0
 slog_gdt_lim:    db ", limit=", 0
 slog_cr0:        db "[stage2] CR0 before PM=", 0
+slog_pm_ok:      db "[stage2] Entered 32-bit Protected Mode", 0x0D, 0x0A, 0
+slog_lm_jump:    db "[stage2] Paging & EFER.LME enabled, jumping to 64-bit Long Mode", 0x0D, 0x0A, 0
+slog_kmain:      db "[stage2] Entered 64-bit Long Mode, jumping to kmain at 0x10000", 0x0D, 0x0A, 0
 
 align 4
 kernel_dap:
