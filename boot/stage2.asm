@@ -63,24 +63,18 @@ stage2_start:
 ; Enables the A20 address line via Fast A20 (port 0x92)
 enable_a20:
     in al, 0x92
-    push ax
     mov si, slog_a20_before
     call serial_print
-    pop ax
-    push ax
     call serial_hex8
     mov si, slog_crlf
     call serial_print
-    pop ax
 
     or al, 2
     out 0x92, al
 
     in al, 0x92
-    push ax
     mov si, slog_a20_after
     call serial_print
-    pop ax
     call serial_hex8
     mov si, slog_crlf
     call serial_print
@@ -146,10 +140,8 @@ load_kernel:
     jc .disk_err
     ret
 .disk_err:
-    push ax                     ; Save AH error code
     mov si, slog_kerr
     call serial_print
-    pop ax
     mov al, ah
     call serial_hex8
     mov si, slog_crlf
