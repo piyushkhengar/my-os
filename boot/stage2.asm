@@ -139,17 +139,6 @@ detect_memory:
 
 ; Loads the 64-bit kernel from disk (LBA 5, 16 sectors) to 0x10000
 load_kernel:
-    mov si, slog_kload_dl
-    call serial_print
-    mov al, [boot_drive]
-    call serial_hex8
-    mov si, slog_kload_si
-    call serial_print
-    mov ax, kernel_dap
-    call serial_hex16
-    mov si, slog_crlf
-    call serial_print
-
     mov ah, 0x42
     mov dl, [boot_drive]
     mov si, kernel_dap
@@ -310,8 +299,6 @@ slog_a20_before: db "[stage2] A20 port 0x92 before: ", 0
 slog_a20_after:  db "[stage2] A20 port 0x92 after:  ", 0
 slog_crlf:       db 0x0D, 0x0A, 0
 slog_kerr:       db "[stage2] Kernel disk read failed, AH=", 0
-slog_kload_dl:   db "[stage2] load_kernel: DL=", 0
-slog_kload_si:   db ", SI=", 0
 slog_e820_cnt:   db "[stage2] E820 entries=", 0
 slog_e820_stop:  db ", stop=", 0
 slog_e820_ebx0:  db "EBX=0", 0
