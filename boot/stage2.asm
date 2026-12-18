@@ -1,6 +1,22 @@
 bits 16
 org 0x7E00
 
+%macro SLOG_HEX8 1
+    mov si, %1
+    call serial_print
+    call serial_hex8
+    mov si, slog_crlf
+    call serial_print
+%endmacro
+
+%macro SLOG_HEX32 1
+    mov si, %1
+    call serial_print
+    call serial_hex32
+    mov si, slog_crlf
+    call serial_print
+%endmacro
+
 %define E820_COUNT_ADDR 0x0500
 %define E820_ENTRIES_ADDR 0x0504
 %define E820_MAX_ENTRIES 32
@@ -41,12 +57,8 @@ stage2_start:
     mov si, slog_crlf
     call serial_print
 
-    mov si, slog_cr0
-    call serial_print
     mov eax, cr0
-    call serial_hex32
-    mov si, slog_crlf
-    call serial_print
+    SLOG_HEX32 slog_cr0
 
     cli
     lgdt [gdt32_descriptor]
@@ -63,21 +75,13 @@ stage2_start:
 ; Enables the A20 address line via Fast A20 (port 0x92)
 enable_a20:
     in al, 0x92
-    mov si, slog_a20_before
-    call serial_print
-    call serial_hex8
-    mov si, slog_crlf
-    call serial_print
+    SLOG_HEX8 slog_a20_before
 
     or al, 2
     out 0x92, al
 
     in al, 0x92
-    mov si, slog_a20_after
-    call serial_print
-    call serial_hex8
-    mov si, slog_crlf
-    call serial_print
+    SLOG_HEX8 slog_a20_after
     ret
 
 ; Queries BIOS E820 memory map (int 0x15, EAX=0xE820)
@@ -140,12 +144,8 @@ load_kernel:
     jc .disk_err
     ret
 .disk_err:
-    mov si, slog_kerr
-    call serial_print
     mov al, ah
-    call serial_hex8
-    mov si, slog_crlf
-    call serial_print
+    SLOG_HEX8 slog_kerr
     mov si, msg_kerr
     call print_string
 .halt:
