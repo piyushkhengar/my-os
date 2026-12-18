@@ -1,6 +1,16 @@
 bits 16
 org 0x7E00
 
+%macro SLOG 1
+    mov si, %1
+    call serial_print
+%endmacro
+
+%macro PRINT 1
+    mov si, %1
+    call print_string
+%endmacro
+
 %macro SLOG_HEX8 1
     mov si, %1
     call serial_print
@@ -24,38 +34,27 @@ org 0x7E00
 stage2_start:
     mov [boot_drive], dl        ; Save boot drive passed from Stage 1
 
-    mov si, slog_stage2
-    call serial_print
-
-    mov si, msg_stage2
-    call print_string
+    SLOG slog_stage2
+    PRINT msg_stage2
 
     call detect_memory
-    mov si, slog_e820
-    call serial_print
+    SLOG slog_e820
 
     call load_kernel
-    mov si, slog_kernel
-    call serial_print
-
-    mov si, msg_e820_ok
-    call print_string
+    SLOG slog_kernel
+    PRINT msg_e820_ok
 
     ; Enable A20 line, load 32-bit GDT, and switch to Protected Mode
-    mov si, slog_pm
-    call serial_print
+    SLOG slog_pm
     call enable_a20
 
-    mov si, slog_gdt_base
-    call serial_print
+    SLOG slog_gdt_base
     mov eax, [gdt32_descriptor + 2]
     call serial_hex32
-    mov si, slog_gdt_lim
-    call serial_print
+    SLOG slog_gdt_lim
     mov ax, [gdt32_descriptor]
     call serial_hex16
-    mov si, slog_crlf
-    call serial_print
+    SLOG slog_crlf
 
     mov eax, cr0
     SLOG_HEX32 slog_cr0

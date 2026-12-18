@@ -51,16 +51,13 @@ detect_memory:
 .done:
     mov [E820_COUNT_ADDR], ebp  ; Save total entry count at 0x0500
     push si                     ; Save stop reason string
-    mov si, slog_e820_cnt
-    call serial_print
+    SLOG slog_e820_cnt
     mov ax, bp
     call serial_hex16
-    mov si, slog_e820_stop
-    call serial_print
+    SLOG slog_e820_stop
     pop si
     call serial_print
-    mov si, slog_crlf
-    call serial_print
+    SLOG slog_crlf
     ret
 
 ; Loads the 64-bit kernel from disk (LBA 5, 16 sectors) to 0x10000
@@ -74,8 +71,7 @@ load_kernel:
 .disk_err:
     mov al, ah
     SLOG_HEX8 slog_kerr
-    mov si, msg_kerr
-    call print_string
+    PRINT msg_kerr
 .halt:
     cli
     hlt
