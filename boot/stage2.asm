@@ -79,21 +79,43 @@ detect_memory:
     mov eax, 0xE820
     mov ecx, 24                 ; Request 24-byte E820 entry
     int 0x15
-    jc .done                    ; Carry flag set = end of list or error
+    jc .stop_cf                 ; Carry flag set = end of list or error
 
     cmp eax, 0x534D4150         ; BIOS must return 'SMAP' in EAX
-    jne .done
+    jne .stop_smap
 
     inc bp                      ; Count valid entry
     cmp bp, E820_MAX_ENTRIES
-    jge .done
+    jge .stop_max
 
     add di, 24                  ; Advance buffer pointer to next entry
     test ebx, ebx               ; EBX == 0 means last entry reached
     jnz .loop
 
+    mov si, slog_e820_ebx0
+    jmp .done
+.stop_cf:
+    mov si, slog_e820_cf
+    jmp .done
+.stop_smap:
+    mov si, slog_e820_smap
+    jmp .done
+.stop_max:
+    mov si, slog_e820_max
+
 .done:
     mov [E820_COUNT_ADDR], ebp  ; Save total entry count at 0x0500
+    push si                     ; Save stop reason string
+    mov si, slog_e820_cnt
+    call serial_print
+    mov ax, bp
+    call serial_hex16
+    mov si, slog_e820_stop
+    call serial_print
+    pop si
+    call serial_print
+    mov si, slog_crlf
+    call serial_print
     ret
 
 ; Loads the 64-bit kernel from disk (LBA 5, 16 sectors) to 0x10000
@@ -271,6 +293,12 @@ slog_crlf:       db 0x0D, 0x0A, 0
 slog_kerr:       db "[stage2] Kernel disk read failed, AH=", 0
 slog_kload_dl:   db "[stage2] load_kernel: DL=", 0
 slog_kload_si:   db ", SI=", 0
+slog_e820_cnt:   db "[stage2] E820 entries=", 0
+slog_e820_stop:  db ", stop=", 0
+slog_e820_ebx0:  db "EBX=0", 0
+slog_e820_cf:    db "CF=1", 0
+slog_e820_smap:  db "bad SMAP", 0
+slog_e820_max:   db "max entries", 0
 
 align 4
 kernel_dap:
