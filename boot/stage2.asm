@@ -29,6 +29,25 @@ stage2_start:
     mov si, slog_pm
     call serial_print
     call enable_a20
+
+    mov si, slog_gdt_base
+    call serial_print
+    mov eax, [gdt32_descriptor + 2]
+    call serial_hex32
+    mov si, slog_gdt_lim
+    call serial_print
+    mov ax, [gdt32_descriptor]
+    call serial_hex16
+    mov si, slog_crlf
+    call serial_print
+
+    mov si, slog_cr0
+    call serial_print
+    mov eax, cr0
+    call serial_hex32
+    mov si, slog_crlf
+    call serial_print
+
     cli
     lgdt [gdt32_descriptor]
     mov eax, cr0
@@ -299,6 +318,9 @@ slog_e820_ebx0:  db "EBX=0", 0
 slog_e820_cf:    db "CF=1", 0
 slog_e820_smap:  db "bad SMAP", 0
 slog_e820_max:   db "max entries", 0
+slog_gdt_base:   db "[stage2] gdt32 base=", 0
+slog_gdt_lim:    db ", limit=", 0
+slog_cr0:        db "[stage2] CR0 before PM=", 0
 
 align 4
 kernel_dap:
