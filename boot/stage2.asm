@@ -1,35 +1,7 @@
 bits 16
 org 0x7E00
 
-%macro SLOG 1
-    mov si, %1
-    call serial_print
-%endmacro
-
-%macro PRINT 1
-    mov si, %1
-    call print_string
-%endmacro
-
-%macro SLOG_HEX8 1
-    mov si, %1
-    call serial_print
-    call serial_hex8
-    mov si, slog_crlf
-    call serial_print
-%endmacro
-
-%macro SLOG_HEX32 1
-    mov si, %1
-    call serial_print
-    call serial_hex32
-    mov si, slog_crlf
-    call serial_print
-%endmacro
-
-%define E820_COUNT_ADDR 0x0500
-%define E820_ENTRIES_ADDR 0x0504
-%define E820_MAX_ENTRIES 32
+%include "boot/macros.inc"
 
 stage2_start:
     mov [boot_drive], dl        ; Save boot drive passed from Stage 1
